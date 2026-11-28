@@ -1,22 +1,162 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import {
+  type ComponentRef,
+  Fragment,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { HomeHeader } from '@/components/feature/home/home-header';
+import { useNotes } from '@/hooks/use-notes';
+import { htmlToPlainText } from '@/services/notes';
+
+const FREQUENT_TAGS = ['#desain', '#wireframe', '#belanja', '#rapat'];
+
+type SortOrder = 'newest' | 'oldest';
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderHighlightedText(text: string, keyword: string) {
+  if (!keyword) return text;
+  const regex = new RegExp(`(${escapeRegExp(keyword)})`, 'gi');
+  const parts = text.split(regex);
+  const lowerKeyword = keyword.toLowerCase();
+
+  return parts.map((part, index) =>
+    part.toLowerCase() === lowerKeyword ? (
+      <Text key={`${index}-${part}`} style={styles.highlight}>
+        {part}
+      </Text>
+    ) : (
+      <Fragment key={`${index}-${part}`}>{part}</Fragment>
+    ),
+  );
+}
+
+function buildExcerpt(plainText: string, keyword: string): string {
+  const compact = plainText.replace(/\s+/g, ' ').trim();
+  if (!compact) return 'Belum ada isi catatan.';
+  if (!keyword) return compact;
+
+  const matchIndex = compact.toLowerCase().indexOf(keyword.toLowerCase());
+  if (matchIndex <= 40) return compact;
+
+  const start = Math.max(0, matchIndex - 30);
+  return `...${compact.slice(start)}`;
+}
+
+function formatNoteDate(isoDate: string): { label: string; isToday: boolean } {
+  const date = new Date(isoDate);
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isToday) {
+    const time = date.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return { label: `Hari ini, ${time}`, isToday: true };
+  }
+
+  return {
+    label: date.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+    isToday: false,
+  };
+}
+
+function extractTagLabel(plainText: string): string {
+  const match = plainText.match(/#([a-zA-Z0-9_-]+)/);
+  if (!match?.[1]) return 'Pribadi';
+  return match[1].charAt(0).toUpperCase() + match[1].slice(1);
+}
+
 export default function SearchScreen() {
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const query = Array.isArray(q) ? (q[0] ?? '') : (q ?? '');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const { notes, isLoading, error, refresh } = useNotes();
+
+  const updateQuery = (nextQuery: string) => {
+    router.setParams({ q: nextQuery || undefined });
+  };
+
+  const trimmedQuery = query.trim();
+
+  const filteredNotes = useMemo(() => {
+    const normalized = trimmedQuery.toLowerCase();
+
+    const mapped = notes.map((note) => {
+      const plainContent = htmlToPlainText(note.content);
+      return {
+        note,
+        plainContent,
+        updatedTime: new Date(note.updated_at).getTime(),
+      };
+    });
+
+    const matched = normalized
+      ? mapped.filter(
+          ({ note, plainContent }) =>
+            note.title.toLowerCase().includes(normalized) ||
+            plainContent.toLowerCase().includes(normalized),
+        )
+      : mapped;
+
+    return matched.sort((a, b) =>
+      sortOrder === 'newest'
+        ? b.updatedTime - a.updatedTime
+        : a.updatedTime - b.updatedTime,
+    );
+  }, [notes, sortOrder, trimmedQuery]);
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         {/* Header Daily Notes */}
         <View style={styles.header}>
-          <Ionicons name="menu" size={24} color="#1E293B" />
+          <Pressable
+            accessibilityLabel="Buka daftar catatan"
+            onPress={() => router.push('/home')}
+            hitSlop={8}
+          >
+            <Ionicons name="menu" size={24} color="#1E293B" />
+          </Pressable>
           <Text style={styles.headerTitle}>Daily Notes</Text>
-          <Ionicons name="search" size={22} color="#2563EB" />
+          <Pressable
+            accessibilityLabel="Fokus pencarian"
+            onPress={() => inputRef.current?.focus()}
+            hitSlop={8}
+          >
+            <Ionicons name="search" size={22} color="#2563EB" />
+          </Pressable>
         </View>
 
         <ScrollView
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           style={styles.scroll}
           contentContainerStyle={styles.content}
         >
@@ -31,83 +171,160 @@ export default function SearchScreen() {
           {/* Search bar */}
           <View style={styles.searchBar}>
             <Ionicons name="search" size={20} color="#475569" />
-            <Text style={styles.searchText}>tugas</Text>
-            <View style={styles.clearButton}>
-              <Ionicons name="close" size={14} color="#1E293B" />
-            </View>
+            <TextInput
+              ref={inputRef}
+              value={query}
+              onChangeText={updateQuery}
+              placeholder="Cari judul atau isi catatan..."
+              placeholderTextColor="#94A3B8"
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.searchInput}
+            />
+            {query.length > 0 ? (
+              <Pressable
+                accessibilityLabel="Hapus kata kunci pencarian"
+                onPress={() => updateQuery('')}
+                hitSlop={8}
+                style={styles.clearButton}
+              >
+                <Ionicons name="close" size={14} color="#1E293B" />
+              </Pressable>
+            ) : null}
           </View>
 
           {/* Info hasil */}
           <View style={styles.resultInfoRow}>
-            <Text style={styles.resultInfo}>
-              Ditemukan <Text style={styles.resultBold}>2 catatan</Text> dengan
-              kata kunci <Text style={styles.resultKeyword}>“tugas”</Text>
-            </Text>
-            <View style={styles.sortButton}>
+            {trimmedQuery ? (
+              <Text style={styles.resultInfo}>
+                Ditemukan{' '}
+                <Text style={styles.resultBold}>
+                  {filteredNotes.length} catatan
+                </Text>{' '}
+                dengan kata kunci{' '}
+                <Text style={styles.resultKeyword}>“{trimmedQuery}”</Text>
+              </Text>
+            ) : (
+              <Text style={styles.resultInfo}>
+                Menampilkan{' '}
+                <Text style={styles.resultBold}>
+                  {filteredNotes.length} catatan
+                </Text>
+              </Text>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ubah urutan catatan"
+              onPress={() =>
+                setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))
+              }
+              hitSlop={8}
+              style={styles.sortButton}
+            >
               <Ionicons name="swap-vertical" size={14} color="#475569" />
-              <Text style={styles.sortText}>Terbaru</Text>
-            </View>
+              <Text style={styles.sortText}>
+                {sortOrder === 'newest' ? 'Terbaru' : 'Terlama'}
+              </Text>
+            </Pressable>
           </View>
 
-          {/* Kartu 1 */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>
-                Rencana <Text style={styles.highlight}>Tugas</Text> Akhir Mobile
-                App
+          {/* Status & Daftar hasil */}
+          {isLoading && notes.length === 0 ? (
+            <View style={styles.statusBox}>
+              <ActivityIndicator color="#2563EB" />
+            </View>
+          ) : error ? (
+            <View style={styles.statusBox}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Pressable onPress={refresh} hitSlop={8}>
+                <Text style={styles.retryText}>Coba lagi</Text>
+              </Pressable>
+            </View>
+          ) : filteredNotes.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="search-outline" size={28} color="#94A3B8" />
+              <Text style={styles.emptyTitle}>
+                {trimmedQuery
+                  ? 'Tidak ada catatan yang cocok'
+                  : 'Belum ada catatan'}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+              <Text style={styles.emptySubtitle}>
+                {trimmedQuery
+                  ? `Coba gunakan kata kunci lain selain “${trimmedQuery}”.`
+                  : 'Buat catatan baru untuk mulai mencari.'}
+              </Text>
             </View>
-            <Text style={styles.cardExcerpt}>
-              Menyiapkan rancangan wireframe Expo dan integrasi AsyncStorage
-              untuk penyimpanan lokal...
-            </Text>
-            <View style={styles.cardFooter}>
-              <View style={styles.cardMeta}>
-                <Ionicons name="time-outline" size={14} color="#64748B" />
-                <Text style={styles.cardTime}>Hari ini, 14:20</Text>
-              </View>
-              <View style={styles.cardTagWrap}>
-                <View style={styles.cardTag}>
-                  <Text style={styles.cardTagText}>Kuliah</Text>
-                </View>
-                <View style={styles.dot} />
-              </View>
-            </View>
-          </View>
+          ) : (
+            filteredNotes.map(({ note, plainContent }, index) => {
+              const { label: dateLabel, isToday } = formatNoteDate(
+                note.updated_at,
+              );
+              const excerpt = buildExcerpt(plainContent, trimmedQuery);
+              const tagLabel = extractTagLabel(plainContent);
 
-          {/* Kartu 2 */}
-          <View style={[styles.card, styles.cardSpacing]}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>
-                Catatan Kuliah Interaksi Manusia & Komputer
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </View>
-            <Text style={styles.cardExcerpt}>
-              ...mengerjakan evaluasi heuristik dan kuis{' '}
-              <Text style={styles.highlight}>tugas</Text> kelompok bab 4...
-            </Text>
-            <View style={styles.cardFooter}>
-              <View style={styles.cardMeta}>
-                <Ionicons name="calendar-outline" size={14} color="#64748B" />
-                <Text style={styles.cardTime}>18 Okt 2024</Text>
-              </View>
-              <View style={styles.cardTag}>
-                <Text style={styles.cardTagText}>Kampus</Text>
-              </View>
-            </View>
-          </View>
+              return (
+                <Pressable
+                  key={note.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/home/[id]',
+                      params: { id: String(note.id) },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.card,
+                    index > 0 && styles.cardSpacing,
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View style={styles.cardHeader}>
+                    <Text style={styles.cardTitle} numberOfLines={2}>
+                      {renderHighlightedText(note.title, trimmedQuery)}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color="#94A3B8"
+                    />
+                  </View>
+                  <Text style={styles.cardExcerpt} numberOfLines={2}>
+                    {renderHighlightedText(excerpt, trimmedQuery)}
+                  </Text>
+                  <View style={styles.cardFooter}>
+                    <View style={styles.cardMeta}>
+                      <Ionicons
+                        name={isToday ? 'time-outline' : 'calendar-outline'}
+                        size={14}
+                        color="#64748B"
+                      />
+                      <Text style={styles.cardTime}>{dateLabel}</Text>
+                    </View>
+                    <View style={styles.cardTagWrap}>
+                      <View style={styles.cardTag}>
+                        <Text style={styles.cardTagText}>{tagLabel}</Text>
+                      </View>
+                      {isToday ? <View style={styles.dot} /> : null}
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })
+          )}
 
           <View style={styles.divider} />
 
           {/* Sering dicari */}
           <Text style={styles.sectionLabel}>Sering Dicari</Text>
           <View style={styles.tagRow}>
-            {['#desain', '#wireframe', '#belanja', '#rapat'].map((tag) => (
-              <View key={tag} style={styles.tagChip}>
+            {FREQUENT_TAGS.map((tag) => (
+              <Pressable
+                key={tag}
+                onPress={() => updateQuery(tag)}
+                style={styles.tagChip}
+              >
                 <Text style={styles.tagChipText}>{tag}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
 
@@ -121,8 +338,13 @@ export default function SearchScreen() {
               <Text style={styles.tipText}>
                 Ketik kata kunci judul atau isi catatan untuk mencari. Anda juga
                 dapat menggunakan tag seperti{' '}
-                <Text style={styles.tipLink}>#kampus</Text> atau rentang
-                tanggal.
+                <Text
+                  onPress={() => updateQuery('#kampus')}
+                  style={styles.tipLink}
+                >
+                  #kampus
+                </Text>{' '}
+                atau rentang tanggal.
               </Text>
             </View>
           </View>
@@ -151,10 +373,10 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.three,
+    paddingTop: 12,
     paddingBottom: BottomTabInset + 96,
   },
 
-  // ---- style tambahan untuk desain ----
   scroll: {
     alignSelf: 'stretch',
     marginHorizontal: -Spacing.four,
@@ -216,10 +438,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 46,
   },
-  searchText: {
+  searchInput: {
     flex: 1,
     fontSize: 15,
     color: '#1E293B',
+    paddingVertical: 0,
   },
   clearButton: {
     width: 24,
@@ -263,6 +486,46 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
 
+  // Status & empty
+  statusBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#B42318',
+    textAlign: 'center',
+  },
+  retryText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1D4ED8',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+
   // Kartu hasil
   card: {
     backgroundColor: '#FFFFFF',
@@ -275,6 +538,9 @@ const styles = StyleSheet.create({
   },
   cardSpacing: {
     marginTop: 12,
+  },
+  cardPressed: {
+    opacity: 0.85,
   },
   cardHeader: {
     flexDirection: 'row',
