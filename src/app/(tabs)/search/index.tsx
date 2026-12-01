@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useNotes } from '@/hooks/use-notes';
 import { htmlToPlainText } from '@/services/notes';
 
@@ -134,7 +134,7 @@ export default function SearchScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
         {/* Header Daily Notes */}
         <View style={styles.header}>
           <Pressable
@@ -365,7 +365,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     alignItems: 'center',
     gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
   },
   title: {
@@ -374,7 +373,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.three,
     paddingTop: 12,
-    paddingBottom: BottomTabInset + 96,
+    paddingBottom: Spacing.four,
   },
 
   scroll: {
