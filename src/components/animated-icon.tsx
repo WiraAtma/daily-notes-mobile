@@ -5,6 +5,8 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
+
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
@@ -33,7 +35,7 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
+  const image = <DailyNotesIcon size={88} borderRadius={22} />;
 
   return animate ? (
     <Animated.View
@@ -104,7 +106,7 @@ export function AnimatedIcon() {
 
       <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
       <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
+        <DailyNotesIcon size={88} borderRadius={22} />
       </Animated.View>
     </View>
   );
@@ -126,10 +128,6 @@ const styles = StyleSheet.create({
     width: 128,
     height: 128,
     zIndex: 100,
-  },
-  image: {
-    width: 76,
-    height: 71,
   },
   background: {
     borderRadius: 40,

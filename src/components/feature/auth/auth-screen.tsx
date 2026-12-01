@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
 import { useAuth } from '@/providers/auth-provider';
 import { getErrorMessage } from '@/utils/errors';
 
@@ -81,16 +81,12 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brand}>
-            <View style={styles.brandIcon}>
-              <Ionicons name="document-text" size={18} color="#315FEA" />
-            </View>
+            <DailyNotesIcon size={26} borderRadius={8} />
             <Text style={styles.brandName}>DAILY NOTES</Text>
           </View>
 
           <View style={styles.form}>
-            <View style={styles.heroIcon}>
-              <Ionicons name="document-text" size={30} color="#FFFFFF" />
-            </View>
+            <DailyNotesIcon size={60} borderRadius={17} style={styles.heroIcon} />
             <Text style={styles.title}>
               {isRegister ? 'Buat akun' : 'Selamat datang kembali'}
             </Text>
@@ -213,14 +209,6 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EEF1FF',
-  },
   brandName: {
     fontSize: 12,
     fontWeight: '700',
@@ -229,12 +217,6 @@ const styles = StyleSheet.create({
   },
   form: { width: '100%', maxWidth: 420, alignSelf: 'center', paddingVertical: 28 },
   heroIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#315FEA',
     marginBottom: 18,
   },
   title: { fontSize: 25, fontWeight: '700', color: '#111827' },

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
 import { HomeColors } from './home-theme';
 
 type Props = { onProfilePress?: () => void };
@@ -8,6 +9,7 @@ export function HomeHeader({ onProfilePress }: Props) {
   return (
     <View style={styles.row}>
       <View style={styles.left}>
+        <DailyNotesIcon size={28} borderRadius={8} />
         <Text style={styles.title}>Daily Notes</Text>
       </View>
 
@@ -32,7 +34,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  left: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   title: { fontSize: 18, fontWeight: '700', color: HomeColors.textTitle },
   avatar: {

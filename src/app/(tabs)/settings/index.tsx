@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
+import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 
 const COLORS = {
@@ -194,7 +195,7 @@ export default function SettingsScreen() {
           <SectionLabel title="TENTANG APLIKASI" />
           <View style={styles.card}>
             <View style={styles.row}>
-              <IconBox name="information-circle-outline" />
+              <DailyNotesIcon size={40} borderRadius={12} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>Daily Notes Mobile</Text>
               </View>
