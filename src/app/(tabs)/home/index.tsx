@@ -17,6 +17,7 @@ import { HomeColors } from '@/components/feature/home/home-theme';
 import { NoteCard } from '@/components/feature/home/note-card';
 import { useNotes } from '@/hooks/use-notes';
 import { useAuth } from '@/providers/auth-provider';
+import { ApiError } from '@/services/api';
 import { deleteNote, getFirstImageUrl, htmlToPlainText } from '@/services/notes';
 import { getErrorMessage } from '@/utils/errors';
 import type { Note } from '@/components/feature/home/notes-data';
@@ -53,6 +54,7 @@ export default function HomeScreen() {
       await deleteNote(accessToken, id);
       refresh();
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) return;
       Alert.alert('Gagal menghapus catatan', getErrorMessage(cause));
     } finally {
       setDeletingNoteId(null);

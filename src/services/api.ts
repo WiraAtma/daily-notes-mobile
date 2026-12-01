@@ -14,6 +14,12 @@ type ApiRequestOptions = {
   body?: object;
 };
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -39,6 +45,10 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401 && options.token) {
+      unauthorizedHandler?.();
+    }
+
     let message = `Permintaan gagal (${response.status}).`;
     const body: unknown = await response.json().catch(() => null);
     if (

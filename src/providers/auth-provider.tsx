@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { setUnauthorizedHandler } from '@/services/api';
 import {
   getStoredAccessToken,
   removeStoredAccessToken,
@@ -7,6 +8,24 @@ import {
   signInWithEmailPassword,
 } from '@/services/auth';
 import { getErrorMessage } from '@/utils/errors';
+
+const SESSION_EXPIRED_MESSAGE = 'Sesi login telah berakhir. Silakan masuk kembali.';
+
+function isTokenExpired(token: string): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    if (typeof atob !== 'function') return false;
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
 
 type AuthContextValue = {
   accessToken: string | null;
@@ -24,10 +43,36 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const accessTokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    accessTokenRef.current = accessToken;
+  }, [accessToken]);
+
+  const expireSession = useCallback(() => {
+    if (!accessTokenRef.current) return;
+    accessTokenRef.current = null;
+    setAccessToken(null);
+    setError(SESSION_EXPIRED_MESSAGE);
+    void removeStoredAccessToken().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(expireSession);
+    return () => setUnauthorizedHandler(null);
+  }, [expireSession]);
 
   useEffect(() => {
     getStoredAccessToken()
-      .then(setAccessToken)
+      .then(async (storedToken) => {
+        if (storedToken && isTokenExpired(storedToken)) {
+          await removeStoredAccessToken().catch(() => undefined);
+          setAccessToken(null);
+          setError(SESSION_EXPIRED_MESSAGE);
+          return;
+        }
+        setAccessToken(storedToken);
+      })
       .catch((cause: unknown) => setError(getErrorMessage(cause)))
       .finally(() => setIsLoading(false));
   }, []);
