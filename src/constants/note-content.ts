@@ -1,4 +1,14 @@
 export const NOTE_CONTENT_CSS = `
+  html, body {
+    touch-action: pan-y;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 8px 0;
+    border-radius: 8px;
+  }
   table {
     width: 100%;
     max-width: 100%;

@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   Keyboard,
   Platform,
   Pressable,
@@ -20,18 +20,22 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AiBottomSheet } from '@/components/feature/create/ai-bottom-sheet';
 import { CreateHeader } from '@/components/feature/create/create-header';
+import {
+  EditorHistoryButtons,
+  ImageResizeControls,
+} from '@/components/feature/create/editor-controls';
 import { editorSelectionScript } from '@/components/feature/create/editor-selection';
 import { FadeInView } from '@/components/feature/create/fade-in-view';
 import { HomeColors } from '@/components/feature/home/home-theme';
 import { NOTE_CONTENT_CSS } from '@/constants/note-content';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAiGeneration } from '@/hooks/use-ai-generation';
+import { useNoteImagePicker } from '@/hooks/use-note-image-picker';
 import { useAuth } from '@/providers/auth-provider';
 import {
   createNote,
   getImageObjectKeys,
   htmlToPlainText,
-  uploadNoteImage,
 } from '@/services/notes';
 import { getErrorMessage } from '@/utils/errors';
 import { appendHtmlContent, markdownToHtml } from '@/utils/markdown';
@@ -48,12 +52,19 @@ export default function CreateNoteScreen() {
   const [selectedText, setSelectedText] = useState('');
   const [selectedImageKey, setSelectedImageKey] = useState('');
   const [selectedImageUrl, setSelectedImageUrl] = useState('');
+  const [selectedImageWidth, setSelectedImageWidth] = useState(100);
+  const [contentHeight, setContentHeight] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const editorHeight = Math.max(contentHeight, 260);
   const [isAiVisible, setIsAiVisible] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isUploading, openImagePicker } = useNoteImagePicker({
+    accessToken,
+    editorRef: editor,
+    onError: setError,
+  });
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -98,50 +109,16 @@ export default function CreateNoteScreen() {
     }
   };
 
-  const handlePickImage = async () => {
-    if (isUploading) return;
-    if (!accessToken) {
-      setError('Silakan masuk untuk menambahkan foto.');
-      return;
-    }
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setError('Izin galeri diperlukan untuk memilih foto.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.85,
-      });
-      if (result.canceled) return;
-
-      const image = result.assets[0];
-      if (!image) return;
-      setIsUploading(true);
-      setError(null);
-      const uploaded = await uploadNoteImage(
-        accessToken,
-        image.uri,
-        image.fileName ?? 'catatan.jpg',
-        image.mimeType ?? null,
-        image.fileSize ?? null,
-      );
-      editor.current?.insertHTML(
-        `<img src="${escapeHtml(uploaded.downloadUrl)}" data-object-key="${escapeHtml(uploaded.objectKey)}" alt="${escapeHtml(image.fileName ?? 'Foto catatan')}" />`,
-      );
-    } catch (cause) {
-      setError(getErrorMessage(cause));
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const handleEditorMessage = (message: { type: string; data?: unknown }) => {
-    if (message.type !== 'APP_SELECTION_CHANGE') return;
     if (typeof message.data !== 'object' || message.data === null) return;
     const data = message.data;
+    if (message.type === 'APP_CONTENT_HEIGHT') {
+      if ('height' in data && typeof data.height === 'number' && data.height > 0) {
+        setContentHeight(Math.ceil(data.height));
+      }
+      return;
+    }
+    if (message.type !== 'APP_SELECTION_CHANGE') return;
     if ('text' in data && typeof data.text === 'string') setSelectedText(data.text);
     if ('imageKey' in data && typeof data.imageKey === 'string') {
       setSelectedImageKey(data.imageKey);
@@ -149,6 +126,15 @@ export default function CreateNoteScreen() {
     if ('imageUrl' in data && typeof data.imageUrl === 'string') {
       setSelectedImageUrl(data.imageUrl);
     }
+    if ('imageWidth' in data && typeof data.imageWidth === 'number') {
+      setSelectedImageWidth(data.imageWidth);
+    }
+  };
+
+  const handleResizeImage = (delta: number) => {
+    editor.current?.injectJavascript(
+      `window.__resizeSelectedNoteImage && window.__resizeSelectedNoteImage(${delta}, ${JSON.stringify(selectedImageKey)}); true;`,
+    );
   };
 
   const handleClipboardAction = async (action: 'copy' | 'cut' | 'paste') => {
@@ -228,6 +214,7 @@ export default function CreateNoteScreen() {
             ref={scrollRef}
             style={styles.flex}
             contentContainerStyle={styles.content}
+            nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -250,10 +237,17 @@ export default function CreateNoteScreen() {
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {isUploading ? <Text style={styles.uploading}>Mengunggah foto...</Text> : null}
 
-            <View onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
-              <FadeInView ready={isEditorReady} style={styles.editor}>
+            <View
+              onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}
+              style={{ height: editorHeight }}
+            >
+              <FadeInView ready={isEditorReady} style={{ height: editorHeight }}>
                 <RichEditor
                   ref={editor}
+                  useContainer={false}
+                  scrollEnabled={false}
+                  nestedScrollEnabled={false}
+                  overScrollMode="never"
                   initialContentHTML={content}
                   placeholder="Tulis catatanmu di sini..."
                   containerStyle={styles.editorContainer}
@@ -264,7 +258,7 @@ export default function CreateNoteScreen() {
                     caretColor: HomeColors.primary,
                     contentCSSText: `font-size: 16px; line-height: 1.65; padding: 0; ${NOTE_CONTENT_CSS}`,
                   }}
-                  initialHeight={260}
+                  initialHeight={editorHeight}
                   onChange={setContent}
                   onMessage={handleEditorMessage}
                   editorInitializedCallback={() => {
@@ -272,45 +266,78 @@ export default function CreateNoteScreen() {
                     setTimeout(() => setIsEditorReady(true), 60);
                   }}
                   onCursorPosition={handleCursorPosition}
-                  style={styles.editor}
+                  style={{ height: editorHeight, backgroundColor: '#FFFFFF' }}
                 />
               </FadeInView>
             </View>
           </ScrollView>
 
           {!isAiVisible ? (
-            <View style={styles.selectionToolbar}>
-              {selectedText || selectedImageKey ? (
-                <>
-                  <SelectionAction
-                    label="Salin"
-                    icon="copy-outline"
-                    onPress={() => void handleClipboardAction('copy')}
-                    disabled={!selectedText}
-                  />
-                  <SelectionAction
-                    label="Potong"
-                    icon="cut-outline"
-                    onPress={() => void handleClipboardAction('cut')}
-                    disabled={!selectedText}
-                  />
+            <View style={styles.selectionBarWrap}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.selectionToolbar}
+              >
+                {selectedImageKey ? (
+                  <>
+                    {selectedImageUrl ? (
+                      <Image source={{ uri: selectedImageUrl }} style={styles.imageThumb} />
+                    ) : null}
+                    <ImageResizeControls
+                      widthPercent={selectedImageWidth}
+                      onResize={handleResizeImage}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Batalkan pilihan gambar"
+                      hitSlop={6}
+                      onPress={() => {
+                        setSelectedImageKey('');
+                        setSelectedImageUrl('');
+                      }}
+                      style={styles.clearImageBtn}
+                    >
+                      <Ionicons name="close-circle" size={18} color="#64748B" />
+                    </Pressable>
+                  </>
+                ) : selectedText ? (
+                  <>
+                    <SelectionAction
+                      label="Salin"
+                      icon="copy-outline"
+                      onPress={() => void handleClipboardAction('copy')}
+                    />
+                    <SelectionAction
+                      label="Potong"
+                      icon="cut-outline"
+                      onPress={() => void handleClipboardAction('cut')}
+                    />
+                    <SelectionAction
+                      label="Paste"
+                      icon="clipboard-outline"
+                      onPress={() => void handleClipboardAction('paste')}
+                    />
+                  </>
+                ) : (
                   <SelectionAction
                     label="Paste"
                     icon="clipboard-outline"
                     onPress={() => void handleClipboardAction('paste')}
                   />
-                </>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleOpenAi}
-                style={styles.askAiAction}
-              >
-                <Ionicons name="sparkles" size={15} color="#FFFFFF" />
-                <Text style={styles.askAiText}>
-                  {selectedText || selectedImageKey ? 'Tanya AI yang dipilih' : 'Tanya AI'}
-                </Text>
-              </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleOpenAi}
+                  style={styles.askAiAction}
+                >
+                  <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+                  <Text style={styles.askAiText}>
+                    {selectedText || selectedImageKey ? 'Tanya AI yang dipilih' : 'Tanya AI'}
+                  </Text>
+                </Pressable>
+              </ScrollView>
             </View>
           ) : null}
 
@@ -331,14 +358,16 @@ export default function CreateNoteScreen() {
                   actions.checkboxList,
                   actions.insertImage,
                 ]}
-                onPressAddImage={handlePickImage}
+                onPressAddImage={openImagePicker}
                 iconTint={HomeColors.textBody}
                 selectedIconTint={HomeColors.primary}
                 disabledIconTint={HomeColors.textMuted}
-                iconSize={20}
+                iconSize={19}
+                style={styles.richToolbar}
                 flatContainerStyle={styles.toolbarItems}
               />
               <Text style={styles.wordCount}>{wordCount} kata</Text>
+              <EditorHistoryButtons editorRef={editor} />
             </View>
           ) : null}
         </KeyboardAvoidingView>
@@ -385,14 +414,6 @@ function SelectionAction({
   );
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -417,45 +438,65 @@ const styles = StyleSheet.create({
   editorContainer: { backgroundColor: '#FFFFFF' },
   error: { marginBottom: 10, color: '#B42318', fontSize: 12 },
   uploading: { marginBottom: 10, color: HomeColors.primary, fontSize: 12 },
-  selectionToolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: '#F6F7FB',
+  selectionBarWrap: {
+    backgroundColor: '#F8FAFC',
     borderTopWidth: 1,
     borderTopColor: HomeColors.border,
   },
+  selectionToolbar: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  imageThumb: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: '#DDE3EF',
+  },
+  clearImageBtn: {
+    padding: 2,
+  },
   selectionAction: {
-    minHeight: 34,
+    minHeight: 32,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 5,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  selectionActionText: { fontSize: 11, fontWeight: '600', color: '#27334D' },
+  selectionActionText: { fontSize: 11.5, fontWeight: '600', color: '#27334D' },
   disabledAction: { opacity: 0.4 },
   askAiAction: {
-    minHeight: 34,
+    minHeight: 32,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 11,
-    borderRadius: 18,
+    paddingHorizontal: 12,
+    borderRadius: 16,
     backgroundColor: HomeColors.primary,
   },
-  askAiText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+  askAiText: { fontSize: 11.5, fontWeight: '700', color: '#FFFFFF' },
   toolbar: {
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     borderTopWidth: 1,
     borderTopColor: HomeColors.border,
-    backgroundColor: HomeColors.card,
+    backgroundColor: '#FFFFFF',
   },
-  toolbarItems: { flex: 1 },
-  wordCount: { fontSize: 10, color: HomeColors.textMuted },
+  richToolbar: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  toolbarItems: { flex: 1, backgroundColor: 'transparent' },
+  wordCount: { fontSize: 11, color: HomeColors.textMuted, marginLeft: 4 },
 });

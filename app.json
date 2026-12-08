@@ -37,6 +37,13 @@
         }
       ],
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Izinkan $(PRODUCT_NAME) mengakses kamera untuk mengambil foto catatan.",
+          "photosPermission": "Izinkan $(PRODUCT_NAME) mengakses galeri foto untuk melampirkan gambar catatan."
+        }
+      ],
       "expo-web-browser",
       "expo-secure-store"
     ],

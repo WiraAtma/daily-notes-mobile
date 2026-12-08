@@ -22,10 +22,15 @@ import RenderHtml, { type MixedStyleDeclaration } from 'react-native-render-html
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiBottomSheet } from '@/components/feature/create/ai-bottom-sheet';
+import {
+  EditorHistoryButtons,
+  ImageResizeControls,
+} from '@/components/feature/create/editor-controls';
 import { editorSelectionScript } from '@/components/feature/create/editor-selection';
 import { HomeColors } from '@/components/feature/home/home-theme';
 import { NOTE_CONTENT_CSS } from '@/constants/note-content';
 import { useAiGeneration } from '@/hooks/use-ai-generation';
+import { useNoteImagePicker } from '@/hooks/use-note-image-picker';
 import { useNote } from '@/hooks/use-notes';
 import { useAuth } from '@/providers/auth-provider';
 import { getImageObjectKeys, htmlToPlainText, updateNote } from '@/services/notes';
@@ -77,9 +82,15 @@ export default function NoteDetailScreen() {
   const [selectedText, setSelectedText] = useState('');
   const [selectedImageKey, setSelectedImageKey] = useState('');
   const [selectedImageUrl, setSelectedImageUrl] = useState('');
+  const [selectedImageWidth, setSelectedImageWidth] = useState(100);
   const [contentHeight, setContentHeight] = useState(0);
   const [isAiVisible, setIsAiVisible] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const { isUploading, openImagePicker } = useNoteImagePicker({
+    accessToken,
+    editorRef: editor,
+    onError: setEditError,
+  });
   const displayedNote = savedNote?.id === note?.id ? savedNote : note;
   const contentWidth = windowWidth - CONTENT_PADDING * 2;
   const editorHeight = Math.max(contentHeight, MIN_EDIT_HEIGHT);
@@ -196,6 +207,15 @@ export default function NoteDetailScreen() {
     if ('imageUrl' in data && typeof data.imageUrl === 'string') {
       setSelectedImageUrl(data.imageUrl);
     }
+    if ('imageWidth' in data && typeof data.imageWidth === 'number') {
+      setSelectedImageWidth(data.imageWidth);
+    }
+  };
+
+  const handleResizeImage = (delta: number) => {
+    editor.current?.injectJavascript(
+      `window.__resizeSelectedNoteImage && window.__resizeSelectedNoteImage(${delta}, ${JSON.stringify(selectedImageKey)}); true;`,
+    );
   };
 
   const handleCursorPosition = (offsetY: number) => {
@@ -251,7 +271,7 @@ export default function NoteDetailScreen() {
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    disabled={isSaving}
+                    disabled={isSaving || isUploading}
                     onPress={() => void handleSave()}
                   >
                     {isSaving ? (
@@ -289,6 +309,7 @@ export default function NoteDetailScreen() {
               ref={scrollRef}
               style={styles.flex}
               contentContainerStyle={styles.content}
+              nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               showsVerticalScrollIndicator={false}
@@ -318,6 +339,7 @@ export default function NoteDetailScreen() {
                 </Text>
               </View>
               {editError ? <Text style={styles.error}>{editError}</Text> : null}
+              {isUploading ? <Text style={styles.uploading}>Mengunggah foto...</Text> : null}
 
               {isEditing ? (
                 // Sama persis dengan halaman create: tinggi mengikuti mekanisme bawaan editor.
@@ -330,6 +352,8 @@ export default function NoteDetailScreen() {
                     ref={editor}
                     useContainer={false}
                     scrollEnabled={false}
+                    nestedScrollEnabled={false}
+                    overScrollMode="never"
                     initialContentHTML={contentDraft}
                     placeholder="Tulis catatanmu di sini..."
                     editorStyle={{
@@ -373,51 +397,68 @@ export default function NoteDetailScreen() {
                   actions.insertBulletsList,
                   actions.insertOrderedList,
                   actions.checkboxList,
+                  actions.insertImage,
                 ]}
+                onPressAddImage={openImagePicker}
                 iconTint="#27334D"
                 selectedIconTint={HomeColors.primary}
                 disabledIconTint="#737E91"
                 iconSize={19}
+                style={styles.richToolbar}
                 flatContainerStyle={styles.toolbarItems}
               />
+              <EditorHistoryButtons editorRef={editor} />
             </View>
           ) : null}
 
           {!isAiVisible ? (
-            <View style={styles.selectionBar}>
-              {selectedImageKey && selectedImageUrl ? (
-                <View style={styles.imageChip}>
-                  <Image source={{ uri: selectedImageUrl }} style={styles.imageChipThumb} />
-                  <Pressable
-                    accessibilityLabel="Batalkan pilihan gambar"
-                    hitSlop={8}
-                    onPress={() => {
-                      setSelectedImageKey('');
-                      setSelectedImageUrl('');
-                    }}
-                  >
-                    <Ionicons name="close-circle" size={16} color="#64748B" />
-                  </Pressable>
-                </View>
-              ) : null}
-              {selectedText ? (
-                <Pressable onPress={() => void handleCopy()} style={styles.selectionAction}>
-                  <Ionicons name="copy-outline" size={16} color="#27334D" />
-                  <Text style={styles.selectionLabel}>Salin</Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={() => {
-                  ai.clear();
-                  setIsAiVisible(true);
-                }}
-                style={[styles.selectionAction, styles.aiAction]}
+            <View style={styles.selectionBarWrap}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.selectionBar}
               >
-                <Ionicons name="sparkles" size={16} color="#FFFFFF" />
-                <Text style={[styles.selectionLabel, styles.aiSelectionLabel]}>
-                  {selectedText || selectedImageKey ? 'Tanya AI yang dipilih' : 'Tanya AI'}
-                </Text>
-              </Pressable>
+                {isEditing && selectedImageKey ? (
+                  <ImageResizeControls
+                    widthPercent={selectedImageWidth}
+                    onResize={handleResizeImage}
+                  />
+                ) : null}
+                {selectedImageKey && selectedImageUrl ? (
+                  <View style={styles.imageChip}>
+                    <Image source={{ uri: selectedImageUrl }} style={styles.imageChipThumb} />
+                    <Pressable
+                      accessibilityLabel="Batalkan pilihan gambar"
+                      hitSlop={8}
+                      onPress={() => {
+                        setSelectedImageKey('');
+                        setSelectedImageUrl('');
+                      }}
+                    >
+                      <Ionicons name="close-circle" size={16} color="#64748B" />
+                    </Pressable>
+                  </View>
+                ) : null}
+                {selectedText ? (
+                  <Pressable onPress={() => void handleCopy()} style={styles.selectionAction}>
+                    <Ionicons name="copy-outline" size={16} color="#27334D" />
+                    <Text style={styles.selectionLabel}>Salin</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => {
+                    ai.clear();
+                    setIsAiVisible(true);
+                  }}
+                  style={[styles.selectionAction, styles.aiAction]}
+                >
+                  <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                  <Text style={[styles.selectionLabel, styles.aiSelectionLabel]}>
+                    {selectedText || selectedImageKey ? 'Tanya AI yang dipilih' : 'Tanya AI'}
+                  </Text>
+                </Pressable>
+              </ScrollView>
             </View>
           ) : null}
 
@@ -492,7 +533,7 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, color: '#737E91' },
   editor: { minHeight: 260 },
   toolbar: {
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -501,17 +542,21 @@ const styles = StyleSheet.create({
     borderTopColor: '#E5E8EF',
     backgroundColor: '#FFFFFF',
   },
-  toolbarItems: { flex: 1 },
-  selectionBar: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
+  richToolbar: { flex: 1, backgroundColor: 'transparent' },
+  toolbarItems: { flex: 1, backgroundColor: 'transparent' },
+  selectionBarWrap: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: '#E5E8EF',
-    backgroundColor: '#F6F7FB',
+    backgroundColor: '#F8FAFC',
+  },
+  selectionBar: {
+    minHeight: 48,
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
+    paddingHorizontal: 14,
   },
   imageChip: {
     flexDirection: 'row',
@@ -536,4 +581,5 @@ const styles = StyleSheet.create({
   aiSelectionLabel: { color: '#FFFFFF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
   error: { textAlign: 'center', color: '#B42318', fontSize: 13 },
+  uploading: { marginBottom: 10, color: HomeColors.primary, fontSize: 12.5, fontWeight: '600' },
 });

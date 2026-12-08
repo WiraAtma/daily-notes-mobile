@@ -5,6 +5,11 @@ export type ApiUser = {
   avatar: string | null;
 };
 
+export type UserProfile = {
+  name: string;
+  email: string;
+};
+
 export type AuthResponse = {
   access_token: string;
   token_type: 'bearer';
