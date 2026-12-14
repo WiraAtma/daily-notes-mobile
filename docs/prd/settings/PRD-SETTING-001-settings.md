@@ -7,7 +7,7 @@
 | **Document ID** | PRD-SETTING-001 |
 | **Feature Name** | Settings (Reminder, Notifications, Photo/Camera Permissions) |
 | **Platform** | Mobile & Web (React Native / Expo Router) |
-| **Status** | Partially Implemented (UI Reminder tersedia sebagai state lokal; integrasi Expo Notifications belum tersedia; izin Kamera & Galeri sudah diimplementasikan pada hook image picker) |
+| **Status** | Implemented (pengingat persistens dan penjadwalan lokal tersedia; izin dan status Kamera, Galeri, serta Notifikasi ditampilkan) |
 | **Source Files** | [settings/index.tsx](file:///c:/Programming/Kuliah/mobile/daily-notes-mobile/src/app/(tabs)/settings/index.tsx), [use-note-image-picker.ts](file:///c:/Programming/Kuliah/mobile/daily-notes-mobile/src/hooks/use-note-image-picker.ts), [app.json](file:///c:/Programming/Kuliah/mobile/daily-notes-mobile/app.json) |
 
 ---
@@ -43,12 +43,12 @@ Berdasarkan analisis source code:
 | ID | Requirement | Status di Codebase | Deskripsi |
 | :--- | :--- | :--- | :--- |
 | **FR-001** | **Toggle Pengingat Harian** | Implemented (UI & Local State) | `SettingsScreen` menyediakan komponen `Switch` pada baris `'Pengingat Harian'` yang mengubah state lokal `reminderOn` (nilai awal `true`). |
-| **FR-002** | **Waktu Pengingat** | Planned / TODO | Baris `'Waktu Pengingat'` menampilkan pill statis `'20:00 WIB'`. Handler `onPress` masih berisi komentar `// TODO: buka time picker untuk mengatur waktu pengingat`. |
-| **FR-003** | **Persistensi & Penjadwalan Pengingat** | Belum Tersedia | Perubahan `reminderOn` belum disimpan ke penyimpanan lokal dan belum memicu penjadwalan atau pembatalan alarm pengingat. |
-| **FR-004** | **Notifikasi Lokal (Expo Notifications)** | Belum Tersedia | UI menampilkan catatan `'Menggunakan Expo Notifications lokal tanpa koneksi internet.'` dan label `'Lokal'`, namun package `expo-notifications`, request izin notifikasi, serta mekanisme penjadwalan notifikasi belum terpasang atau diimplementasikan. |
+| **FR-002** | **Waktu Pengingat** | Implemented | Baris `'Waktu Pengingat'` menampilkan waktu tersimpan dan membuka time picker native pada Android/iOS atau prompt waktu pada web. |
+| **FR-003** | **Persistensi & Penjadwalan Pengingat** | Implemented | Status aktif dan waktu pengingat disimpan melalui AsyncStorage; perubahan memicu penjadwalan harian atau pembatalan notifikasi lokal. |
+| **FR-004** | **Notifikasi Lokal (Expo Notifications)** | Implemented | Package `expo-notifications` terpasang, izin diminta saat pengingat diaktifkan, Android memiliki channel pengingat, dan jadwal harian dibuat secara lokal. |
 | **FR-005** | **Izin Akses Kamera** | Implemented (via Image Picker) | Dikonfigurasi di `app.json` (`cameraPermission`). Saat pengguna memilih `'Kamera'` pada `useNoteImagePicker`, aplikasi memanggil `ImagePicker.requestCameraPermissionsAsync()`. Jika ditolak (`!permission.granted`), proses dibatalkan dengan pesan `'Izin kamera diperlukan untuk mengambil foto.'`. |
 | **FR-006** | **Izin Akses Foto / Galeri** | Implemented (via Image Picker) | Dikonfigurasi di `app.json` (`photosPermission`). Saat pengguna memilih `'Galeri'` (atau otomatis pada platform `web`), aplikasi memanggil `ImagePicker.requestMediaLibraryPermissionsAsync()`. Jika ditolak (`!permission.granted`), proses dibatalkan dengan pesan `'Izin galeri diperlukan untuk memilih foto.'`. |
-| **FR-007** | **Tampilan Status Perizinan di Layar Settings** | Belum Tersedia | Layar `SettingsScreen` saat ini belum memiliki baris atau kontrol khusus untuk memeriksa maupun mengubah status izin kamera dan galeri. |
+| **FR-007** | **Tampilan Status Perizinan di Layar Settings** | Implemented | Settings menampilkan status izin kamera, galeri foto, dan notifikasi secara read-only beserta status fallback web. |
 
 ---
 
@@ -107,9 +107,9 @@ Berdasarkan analisis source code:
 - [x] Tab `Pengaturan` menampilkan bagian `NOTIFIKASI & PENGINGAT` dengan toggle `Pengingat Harian` dan baris `Waktu Pengingat`. *(Implemented)*
 - [x] Konfigurasi izin `cameraPermission` dan `photosPermission` terpasang pada plugin `expo-image-picker` di `app.json`. *(Implemented)*
 - [x] Permintaan izin kamera dan galeri berjalan melalui `useNoteImagePicker` dan menampilkan pesan error yang sesuai jika ditolak. *(Implemented)*
-- [ ] Perubahan status `Pengingat Harian` tersimpan secara persisten dan mengatur jadwal notifikasi lokal. *(Belum diimplementasikan)*
-- [ ] Menekan `Waktu Pengingat` membuka *time picker* untuk mengubah jadwal pengingat. *(Belum diimplementasikan)*
-- [ ] Integrasi `expo-notifications` untuk izin dan pengiriman notifikasi lokal berfungsi sesuai status toggle. *(Belum diimplementasikan)*
+- [x] Perubahan status `Pengingat Harian` tersimpan secara persisten dan mengatur jadwal notifikasi lokal. *(Implemented)*
+- [x] Menekan `Waktu Pengingat` membuka *time picker* untuk mengubah jadwal pengingat. *(Implemented)*
+- [x] Integrasi `expo-notifications` untuk izin dan pengiriman notifikasi lokal berfungsi sesuai status toggle. *(Implemented)*
 
 ---
 
@@ -124,6 +124,6 @@ Berdasarkan analisis source code:
 
 ## 12. Implementation Notes
 
-- Di `src/app/(tabs)/settings/index.tsx`, state `reminderOn` menggunakan `useState(true)` sehingga akan kembali ke `true` setiap kali komponen di-mount ulang.
+- Di `src/app/(tabs)/settings/index.tsx`, status pengingat dan waktu dimuat dari AsyncStorage melalui `src/services/reminders.ts`, sehingga nilai tetap tersimpan antar sesi aplikasi.
 - Selain bagian `NOTIFIKASI & PENGINGAT`, file `settings/index.tsx` saat ini juga merender header statis (`menu` dan `search` tanpa `onPress`), section `PENYIMPANAN & PRIVASI` (nilai statis `noteCount = 4`), section `TENTANG APLIKASI` (`v1.0.0`), dan aksi `Hapus Semua Catatan Lokal` (`// TODO: panggil AsyncStorage.removeItem / clear di sini`).
 - Perizinan kamera dan galeri saat ini berjalan secara *on-demand* di dalam `useNoteImagePicker` ketika pengguna melampirkan gambar di editor catatan, bukan dari halaman `SettingsScreen`.

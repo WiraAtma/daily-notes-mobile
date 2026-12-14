@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useState } from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +17,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedView } from '@/components/themed-view';
 import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuth } from '@/providers/auth-provider';
+import { deleteNote, listNotes } from '@/services/notes';
+import {
+  cancelDailyReminder,
+  getReminderSettings,
+  isValidTime,
+  requestReminderPermissions,
+  saveReminderSettings,
+  scheduleDailyReminder,
+} from '@/services/reminders';
 
 const COLORS = {
   background: '#F8F9FC',
@@ -64,8 +77,115 @@ function Divider() {
 /* ---------- Layar utama ---------- */
 
 export default function SettingsScreen() {
+  const { accessToken } = useAuth();
   const [reminderOn, setReminderOn] = useState(true);
-  const [noteCount, setNoteCount] = useState(4);
+  const [reminderTime, setReminderTime] = useState('20:00');
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [isReminderBusy, setIsReminderBusy] = useState(false);
+  const [noteCount, setNoteCount] = useState(0);
+  const [cameraStatus, setCameraStatus] = useState('Memeriksa');
+  const [galleryStatus, setGalleryStatus] = useState('Memeriksa');
+  const [notificationStatus, setNotificationStatus] = useState('Memeriksa');
+
+  useEffect(() => {
+    void getReminderSettings().then((settings) => {
+      setReminderOn(settings.enabled);
+      setReminderTime(settings.time);
+    });
+
+    void Promise.all([
+      ImagePicker.getCameraPermissionsAsync(),
+      ImagePicker.getMediaLibraryPermissionsAsync(),
+    ]).then(([camera, gallery]) => {
+      setCameraStatus(camera.granted ? 'Diizinkan' : 'Belum diizinkan');
+      setGalleryStatus(gallery.granted ? 'Diizinkan' : 'Belum diizinkan');
+    }).catch(() => {
+      setCameraStatus('Tidak tersedia');
+      setGalleryStatus('Tidak tersedia');
+    });
+
+    if (Platform.OS === 'web') {
+      setNotificationStatus('Tidak tersedia di web');
+    } else {
+      void import('expo-notifications').then(({ getPermissionsAsync }) =>
+        getPermissionsAsync().then((permission) => {
+          setNotificationStatus(permission.granted ? 'Diizinkan' : 'Belum diizinkan');
+        }),
+      ).catch(() => setNotificationStatus('Tidak tersedia'));
+    }
+
+    if (accessToken) {
+      void listNotes(accessToken)
+        .then((result) => setNoteCount(result.items.length))
+        .catch(() => undefined);
+    }
+  }, [accessToken]);
+
+  const handleReminderToggle = async (enabled: boolean) => {
+    if (isReminderBusy) return;
+    setIsReminderBusy(true);
+
+    try {
+      if (enabled) {
+        const permitted = await requestReminderPermissions();
+        if (!permitted) {
+          setReminderOn(false);
+          await saveReminderSettings({ enabled: false, time: reminderTime });
+          await cancelDailyReminder();
+          setNotificationStatus('Belum diizinkan');
+          Alert.alert('Izin diperlukan', 'Aktifkan izin notifikasi di pengaturan perangkat untuk menggunakan pengingat harian.');
+          return;
+        }
+
+        await scheduleDailyReminder(reminderTime);
+        setNotificationStatus('Diizinkan');
+      } else {
+        await cancelDailyReminder();
+      }
+
+      setReminderOn(enabled);
+      await saveReminderSettings({ enabled, time: reminderTime });
+    } catch (cause) {
+      Alert.alert('Pengingat gagal', cause instanceof Error ? cause.message : 'Pengaturan pengingat tidak dapat diterapkan.');
+    } finally {
+      setIsReminderBusy(false);
+    }
+  };
+
+  const openTimePicker = () => {
+    if (Platform.OS === 'web') {
+      if (typeof window === 'undefined') return;
+      const selected = window.prompt('Masukkan waktu pengingat (HH:mm)', reminderTime);
+      if (selected && isValidTime(selected)) {
+        void updateReminderTime(selected);
+      } else if (selected) {
+        Alert.alert('Waktu tidak valid', 'Gunakan format 24 jam, misalnya 20:30.');
+      }
+      return;
+    }
+    setShowTimePicker(true);
+  };
+
+  const updateReminderTime = async (time: string) => {
+    if (!isValidTime(time)) return;
+    setReminderTime(time);
+    await saveReminderSettings({ enabled: reminderOn, time });
+
+    if (reminderOn) {
+      try {
+        await scheduleDailyReminder(time);
+      } catch (cause) {
+        Alert.alert('Pengingat gagal', cause instanceof Error ? cause.message : 'Waktu pengingat tidak dapat diterapkan.');
+      }
+    }
+  };
+
+  const handleTimePickerChange = (_event: unknown, selectedDate?: Date) => {
+    setShowTimePicker(Platform.OS === 'ios');
+    if (!selectedDate) return;
+    const time = `${String(selectedDate.getHours()).padStart(2, '0')}:${String(selectedDate.getMinutes()).padStart(2, '0')}`;
+    void updateReminderTime(time);
+  };
 
   const handleDeleteAll = () => {
     Alert.alert(
@@ -77,8 +197,19 @@ export default function SettingsScreen() {
           text: 'Hapus',
           style: 'destructive',
           onPress: () => {
-            // TODO: panggil AsyncStorage.removeItem / clear di sini
-            setNoteCount(0);
+            if (!accessToken) {
+              Alert.alert('Belum masuk', 'Masuk terlebih dahulu untuk menghapus catatan.');
+              return;
+            }
+            void (async () => {
+              try {
+                const response = await listNotes(accessToken);
+                await Promise.all(response.items.map((note) => deleteNote(accessToken, note.id)));
+                setNoteCount(0);
+              } catch (cause) {
+                Alert.alert('Gagal menghapus', cause instanceof Error ? cause.message : 'Catatan tidak dapat dihapus.');
+              }
+            })();
           },
         },
       ],
@@ -120,7 +251,8 @@ export default function SettingsScreen() {
               </View>
               <Switch
                 value={reminderOn}
-                onValueChange={setReminderOn}
+                onValueChange={(enabled) => void handleReminderToggle(enabled)}
+                disabled={isReminderBusy}
                 trackColor={{ false: '#D5DAE6', true: COLORS.primary }}
                 thumbColor="#FFFFFF"
                 ios_backgroundColor="#D5DAE6"
@@ -131,9 +263,7 @@ export default function SettingsScreen() {
 
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              onPress={() => {
-                // TODO: buka time picker untuk mengatur waktu pengingat
-              }}
+              onPress={openTimePicker}
             >
               <IconBox name="time-outline" />
               <View style={styles.rowBody}>
@@ -141,7 +271,7 @@ export default function SettingsScreen() {
                 <Text style={styles.rowDesc}>Jadwal harian alarm</Text>
               </View>
               <View style={styles.pill}>
-                <Text style={styles.pillTextPrimary}>20:00 WIB</Text>
+                <Text style={styles.pillTextPrimary}>{reminderTime} WIB</Text>
                 <Ionicons
                   name="chevron-forward"
                   size={14}
@@ -150,6 +280,21 @@ export default function SettingsScreen() {
               </View>
             </Pressable>
           </View>
+
+          {showTimePicker ? (
+            <DateTimePicker
+              value={(() => {
+                const [hour, minute] = reminderTime.split(':').map(Number);
+                const date = new Date();
+                date.setHours(hour, minute, 0, 0);
+                return date;
+              })()}
+              mode="time"
+              is24Hour
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={handleTimePickerChange}
+            />
+          ) : null}
 
           <View style={styles.note}>
             <Ionicons
@@ -160,6 +305,44 @@ export default function SettingsScreen() {
             <Text style={styles.noteText}>
               Menggunakan Expo Notifications lokal tanpa koneksi internet.
             </Text>
+          </View>
+
+          {/* Status Perizinan */}
+          <SectionLabel title="STATUS PERIZINAN" />
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <IconBox name="camera-outline" />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitleSmall}>Kamera</Text>
+              </View>
+              <View style={[styles.pill, styles.pillNeutral]}>
+                <Text style={styles.pillTextMuted}>{cameraStatus}</Text>
+              </View>
+            </View>
+
+            <Divider />
+
+            <View style={styles.row}>
+              <IconBox name="images-outline" />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitleSmall}>Galeri Foto</Text>
+              </View>
+              <View style={[styles.pill, styles.pillNeutral]}>
+                <Text style={styles.pillTextMuted}>{galleryStatus}</Text>
+              </View>
+            </View>
+
+            <Divider />
+
+            <View style={styles.row}>
+              <IconBox name="notifications-outline" />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitleSmall}>Notifikasi</Text>
+              </View>
+              <View style={[styles.pill, styles.pillNeutral]}>
+                <Text style={styles.pillTextMuted}>{notificationStatus}</Text>
+              </View>
+            </View>
           </View>
 
           {/* Penyimpanan & Privasi */}
