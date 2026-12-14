@@ -45,7 +45,15 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false,
+          "defaultChannel": "daily-reminders"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
