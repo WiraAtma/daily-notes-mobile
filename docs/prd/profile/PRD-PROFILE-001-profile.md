@@ -72,8 +72,10 @@ Informasi profil yang ditampilkan pada UI dibatasi hanya pada **Name** dan **Ema
 ## 7. UI/UX Requirements
 
 - **Header**: Menggunakan Stack header bawaan `expo-router` dengan `headerShown: true` dan `title: 'Profil'` (terkonfigurasi di `src/app/_layout.tsx`).
+- **Hero Profil**: Kartu biru dengan avatar inisial, nama, email, dan badge status aktif.
+- **Informasi Akun**: Section berjudul "Informasi akun" dengan kartu Name dan Email yang dilengkapi ikon.
 - **Kartu Informasi Profil**:
-  - Container kartu dengan border `#E1E5ED`, radius `14`, dan latar `#F8FAFC`.
+  - Container kartu dengan border `#E1E5ED`, radius `16`, dan latar `#FFFFFF`.
   - Baris pertama: label `'Name'` (`#64748B`, `12px`) dan nilai `profile.name` (`#111827`, `15px`).
   - Pemisah horizontal `1px` (`#E1E5ED`).
   - Baris kedua: label `'Email'` (`#64748B`, `12px`) dan nilai `profile.email` (`#111827`, `15px`).
