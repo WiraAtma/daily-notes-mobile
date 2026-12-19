@@ -105,7 +105,7 @@ export default function SettingsScreen() {
     });
 
     if (Platform.OS === 'web') {
-      setNotificationStatus('Tidak tersedia di web');
+      queueMicrotask(() => setNotificationStatus('Tidak tersedia di web'));
     } else {
       void import('expo-notifications').then(({ getPermissionsAsync }) =>
         getPermissionsAsync().then((permission) => {

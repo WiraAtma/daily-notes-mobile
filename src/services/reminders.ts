@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications/build/NotificationChannelManager.types';
 import { Platform } from 'react-native';
 
 const REMINDER_KEY = '@daily_notes/reminder';
@@ -44,11 +45,16 @@ export async function requestReminderPermissions(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
 
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('daily-reminders', {
-      name: 'Pengingat Harian',
-      importance: Notifications.AndroidImportance.HIGH,
-      description: 'Pengingat untuk menulis catatan harian.',
-    });
+    try {
+      await Notifications.setNotificationChannelAsync('daily-reminders', {
+        name: 'Pengingat Harian',
+        importance: AndroidImportance.HIGH,
+        description: 'Pengingat untuk menulis catatan harian.',
+      });
+    } catch {
+      // Permission and scheduling checks below can still work in environments
+      // where Android notification channels are unavailable.
+    }
   }
 
   const existing = await Notifications.getPermissionsAsync();
