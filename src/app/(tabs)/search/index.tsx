@@ -18,12 +18,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HomeHeader } from '@/components/feature/home/home-header';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useNotes } from '@/hooks/use-notes';
 import { htmlToPlainText } from '@/services/notes';
-
-const FREQUENT_TAGS = ['#desain', '#wireframe', '#belanja', '#rapat'];
 
 type SortOrder = 'newest' | 'oldest';
 
@@ -135,31 +134,14 @@ export default function SearchScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Header Daily Notes */}
-        <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Buka daftar catatan"
-            onPress={() => router.push('/home')}
-            hitSlop={8}
-          >
-            <Ionicons name="menu" size={24} color="#1E293B" />
-          </Pressable>
-          <Text style={styles.headerTitle}>Daily Notes</Text>
-          <Pressable
-            accessibilityLabel="Fokus pencarian"
-            onPress={() => inputRef.current?.focus()}
-            hitSlop={8}
-          >
-            <Ionicons name="search" size={22} color="#2563EB" />
-          </Pressable>
-        </View>
-
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           style={styles.scroll}
           contentContainerStyle={styles.content}
         >
+          <HomeHeader onProfilePress={() => router.push('/profile')} />
+
           {/* Judul + chip buku catatan */}
           <View style={styles.titleRow}>
             <Text style={[styles.title, styles.heading]}>Pencarian</Text>
@@ -312,42 +294,6 @@ export default function SearchScreen() {
             })
           )}
 
-          <View style={styles.divider} />
-
-          {/* Sering dicari */}
-          <Text style={styles.sectionLabel}>Sering Dicari</Text>
-          <View style={styles.tagRow}>
-            {FREQUENT_TAGS.map((tag) => (
-              <Pressable
-                key={tag}
-                onPress={() => updateQuery(tag)}
-                style={styles.tagChip}
-              >
-                <Text style={styles.tagChipText}>{tag}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Tips */}
-          <View style={styles.tipCard}>
-            <View style={styles.tipIcon}>
-              <Ionicons name="bulb-outline" size={18} color="#1D4ED8" />
-            </View>
-            <View style={styles.tipBody}>
-              <Text style={styles.tipTitle}>Tips Pencarian Cepat</Text>
-              <Text style={styles.tipText}>
-                Ketik kata kunci judul atau isi catatan untuk mencari. Anda juga
-                dapat menggunakan tag seperti{' '}
-                <Text
-                  onPress={() => updateQuery('#kampus')}
-                  style={styles.tipLink}
-                >
-                  #kampus
-                </Text>{' '}
-                atau rentang tanggal.
-              </Text>
-            </View>
-          </View>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -372,7 +318,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.three,
-    paddingTop: 12,
+    paddingTop: 0,
     paddingBottom: Spacing.four,
   },
 
@@ -381,31 +327,12 @@ const styles = StyleSheet.create({
     marginHorizontal: -Spacing.four,
   },
 
-  // Header
-  header: {
-    alignSelf: 'stretch',
-    marginHorizontal: -Spacing.four,
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingHorizontal: Spacing.three,
-    backgroundColor: '#F8FAFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E9F2',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '500',
-    color: '#0F172A',
-  },
-
   // Judul
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 4,
     marginBottom: 14,
   },
   heading: {
@@ -606,71 +533,4 @@ const styles = StyleSheet.create({
     backgroundColor: '#2563EB',
   },
 
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#CBD5E1',
-    marginTop: 24,
-    marginBottom: 18,
-  },
-
-  // Sering dicari
-  sectionLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 10,
-  },
-  tagRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tagChip: {
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  tagChipText: {
-    fontSize: 14,
-    color: '#475569',
-  },
-
-  // Tips
-  tipCard: {
-    flexDirection: 'row',
-    gap: 12,
-    backgroundColor: '#F1F5FF',
-    borderWidth: 1,
-    borderColor: '#DCE4F7',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 30,
-  },
-  tipIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#DBE5FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tipBody: {
-    flex: 1,
-  },
-  tipTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  tipText: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#64748B',
-  },
-  tipLink: {
-    color: '#1D4ED8',
-  },
 });

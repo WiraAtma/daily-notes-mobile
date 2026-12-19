@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -15,10 +16,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
-import { DailyNotesIcon } from '@/components/ui/daily-notes-icon';
+import { HomeHeader } from '@/components/feature/home/home-header';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/providers/auth-provider';
-import { deleteNote, listNotes } from '@/services/notes';
+import { listNotes } from '@/services/notes';
 import {
   cancelDailyReminder,
   getReminderSettings,
@@ -30,7 +31,6 @@ import {
 
 const COLORS = {
   background: '#F8F9FC',
-  surface: '#FFFFFF',
   border: '#E6E9F2',
   text: '#0F172A',
   textMuted: '#64748B',
@@ -38,9 +38,6 @@ const COLORS = {
   primary: '#2F4BDB',
   primarySoft: '#EAEEFC',
   badgeBg: '#F1F3F9',
-  danger: '#C62839',
-  dangerSoft: '#FDECEE',
-  dangerBg: '#FFF6F6',
 };
 
 /* ---------- Komponen kecil ---------- */
@@ -187,51 +184,15 @@ export default function SettingsScreen() {
     void updateReminderTime(time);
   };
 
-  const handleDeleteAll = () => {
-    Alert.alert(
-      'Hapus semua catatan?',
-      'Tindakan ini permanen dan tidak dapat dibatalkan.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: () => {
-            if (!accessToken) {
-              Alert.alert('Belum masuk', 'Masuk terlebih dahulu untuk menghapus catatan.');
-              return;
-            }
-            void (async () => {
-              try {
-                const response = await listNotes(accessToken);
-                await Promise.all(response.items.map((note) => deleteNote(accessToken, note.id)));
-                setNoteCount(0);
-              } catch (cause) {
-                Alert.alert('Gagal menghapus', cause instanceof Error ? cause.message : 'Catatan tidak dapat dihapus.');
-              }
-            })();
-          },
-        },
-      ],
-    );
-  };
-
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Ionicons name="menu" size={24} color={COLORS.primary} />
-            <Text style={styles.headerTitle}>Daily Notes</Text>
-          </View>
-          <Ionicons name="search" size={20} color={COLORS.textMuted} />
-        </View>
-
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
         >
+          <HomeHeader onProfilePress={() => router.push('/profile')} />
+
           {/* Judul */}
           <Text style={styles.title}>Pengaturan</Text>
           <Text style={styles.subtitle}>
@@ -345,30 +306,15 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {/* Penyimpanan & Privasi */}
-          <SectionLabel title="PENYIMPANAN & PRIVASI" />
+          {/* Jumlah Catatan */}
+          <SectionLabel title="JUMLAH CATATAN" />
           <View style={styles.card}>
-            <View style={styles.row}>
-              <IconBox name="wallet-outline" />
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>Penyimpanan Lokal</Text>
-                <Text style={styles.rowDesc}>AsyncStorage (Offline First)</Text>
-              </View>
-              <View style={styles.pill}>
-                <View style={styles.dot} />
-                <Text style={styles.pillTextPrimary}>Aktif</Text>
-              </View>
-            </View>
-
-            <Divider />
-
             <View style={styles.row}>
               <IconBox name="folder-outline" />
               <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>Basis Data Terpakai</Text>
+                <Text style={styles.rowTitle}>Catatan tersimpan</Text>
               </View>
               <View style={[styles.pill, styles.pillNeutral]}>
-                <Text style={styles.pillTextMuted}>Jumlah Catatan: </Text>
                 <Text style={styles.pillTextStrong}>{noteCount} Catatan</Text>
               </View>
             </View>
@@ -378,68 +324,14 @@ export default function SettingsScreen() {
           <SectionLabel title="TENTANG APLIKASI" />
           <View style={styles.card}>
             <View style={styles.row}>
-              <DailyNotesIcon size={40} borderRadius={12} />
+              <IconBox name="information-circle-outline" />
               <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>Daily Notes Mobile</Text>
+                <Text style={styles.rowTitle}>Versi</Text>
               </View>
               <View style={[styles.pill, styles.pillNeutral]}>
                 <Text style={styles.pillTextMono}>v1.0.0</Text>
               </View>
             </View>
-
-            <Divider />
-
-            <View style={styles.row}>
-              <IconBox name="code-slash" />
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitleSmall} numberOfLines={1}>
-                  React Native & Expo Router
-                </Text>
-              </View>
-              <View style={[styles.pill, styles.pillNeutral]}>
-                <Text style={styles.pillTextPrimary}>TypeScript</Text>
-              </View>
-            </View>
-
-            <Divider />
-
-            <View style={styles.row}>
-              <IconBox name="school-outline" />
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitleSmall}>
-                  Proyek Tugas Akhir Pengembangan Aplikasi Mobile
-                </Text>
-                <Text style={styles.rowDesc}>
-                  Fokus pada performa native & retensi catatan lokal.
-                </Text>
-              </View>
-            </View>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.row,
-                styles.dangerRow,
-                pressed && styles.pressed,
-              ]}
-              onPress={handleDeleteAll}
-            >
-              <IconBox
-                name="trash-outline"
-                color={COLORS.danger}
-                background={COLORS.dangerSoft}
-              />
-              <View style={styles.rowBody}>
-                <Text style={styles.dangerTitle}>Hapus Semua Catatan Lokal</Text>
-                <Text style={styles.rowDesc}>
-                  Tindakan ini permanen dan tidak dapat dibatalkan
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={COLORS.textFaint}
-              />
-            </Pressable>
           </View>
 
           {/* Footer */}
@@ -470,35 +362,13 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
   },
 
-  /* Header */
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: 14,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-
   /* Konten */
   content: {
     paddingHorizontal: Spacing.three,
-    paddingTop: 24,
     paddingBottom: BottomTabInset + 96,
   },
   title: {
+    marginTop: 4,
     fontSize: 32,
     fontWeight: '800',
     color: COLORS.text,
@@ -615,13 +485,6 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontFamily: 'Courier',
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.primary,
-  },
-
   /* Catatan kecil */
   note: {
     flexDirection: 'row',
@@ -635,18 +498,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     color: COLORS.textMuted,
-  },
-
-  /* Bahaya */
-  dangerRow: {
-    backgroundColor: COLORS.dangerBg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  dangerTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.danger,
   },
 
   /* Footer */
