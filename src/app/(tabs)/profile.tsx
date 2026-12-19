@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useProfile } from '@/hooks/use-profile';
+import { SkeletonPulse } from '@/components/ui/skeleton-pulse';
 import { useAuth } from '@/providers/auth-provider';
 import { getErrorMessage } from '@/utils/errors';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -44,7 +45,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -54,14 +55,23 @@ export default function ProfileScreen() {
             <View style={styles.avatarRing}>
               <View style={styles.avatar}>
                 {isLoading ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <SkeletonPulse>
+                    <View style={styles.avatarSkeleton} />
+                  </SkeletonPulse>
                 ) : (
                   <Text style={styles.avatarText}>{getInitials(profile?.name)}</Text>
                 )}
               </View>
             </View>
 
-            {profile ? (
+            {isLoading ? (
+              <SkeletonPulse>
+                <View style={styles.heroTextSkeleton}>
+                  <View style={styles.heroNameSkeleton} />
+                  <View style={styles.heroEmailSkeleton} />
+                </View>
+              </SkeletonPulse>
+            ) : profile ? (
               <>
                 <Text style={styles.heroName}>{profile.name}</Text>
                 <Text style={styles.heroEmail}>{profile.email}</Text>
@@ -80,10 +90,25 @@ export default function ProfileScreen() {
             <Text style={styles.sectionTitle}>Informasi akun</Text>
 
             {isLoading ? (
-              <View style={styles.loadingCard}>
-                <ActivityIndicator color="#315FEA" />
-                <Text style={styles.loadingText}>Memuat profil...</Text>
-              </View>
+              <SkeletonPulse>
+                <View style={styles.card}>
+                  <View style={styles.field}>
+                    <View style={[styles.fieldIcon, styles.skeletonIcon]} />
+                    <View style={styles.fieldText}>
+                      <View style={[styles.skeletonBlock, styles.skeletonLabel]} />
+                      <View style={[styles.skeletonBlock, styles.skeletonValue]} />
+                    </View>
+                  </View>
+                  <View style={styles.divider} />
+                  <View style={styles.field}>
+                    <View style={[styles.fieldIcon, styles.skeletonIcon]} />
+                    <View style={styles.fieldText}>
+                      <View style={[styles.skeletonBlock, styles.skeletonLabel]} />
+                      <View style={[styles.skeletonBlock, styles.skeletonValue]} />
+                    </View>
+                  </View>
+                </View>
+              </SkeletonPulse>
             ) : error ? (
               <View style={styles.statusCard}>
                 <View style={styles.errorIcon}>
@@ -199,6 +224,29 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#FFFFFF',
   },
+  avatarSkeleton: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 41,
+    backgroundColor: '#4968C9',
+  },
+  heroTextSkeleton: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  heroNameSkeleton: {
+    width: 168,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#4968C9',
+  },
+  heroEmailSkeleton: {
+    width: 124,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: '#4968C9',
+  },
   avatarText: {
     color: '#FFFFFF',
     fontSize: 28,
@@ -252,20 +300,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
-  loadingCard: {
-    minHeight: 128,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#E1E5ED',
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+  skeletonBlock: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E8EBF2',
   },
-  loadingText: {
-    color: '#64748B',
-    fontSize: 13,
-  },
+  skeletonLabel: { width: 58 },
+  skeletonValue: { width: '78%', height: 16 },
+  skeletonIcon: { backgroundColor: '#E8EBF2' },
   statusCard: {
     minHeight: 150,
     alignItems: 'center',

@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -31,6 +30,7 @@ import {
 
 const COLORS = {
   background: '#F8F9FC',
+  surface: '#FFFFFF',
   border: '#E6E9F2',
   text: '#0F172A',
   textMuted: '#64748B',
@@ -191,7 +191,7 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
         >
-          <HomeHeader onProfilePress={() => router.push('/profile')} />
+          <HomeHeader />
 
           {/* Judul */}
           <Text style={styles.title}>Pengaturan</Text>

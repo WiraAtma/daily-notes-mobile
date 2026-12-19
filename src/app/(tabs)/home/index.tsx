@@ -15,6 +15,7 @@ import { FabButton } from '@/components/feature/home/fab-button';
 import { HomeHeader } from '@/components/feature/home/home-header';
 import { HomeColors } from '@/components/feature/home/home-theme';
 import { NoteCard } from '@/components/feature/home/note-card';
+import { SkeletonPulse } from '@/components/ui/skeleton-pulse';
 import { useNotes } from '@/hooks/use-notes';
 import { useAuth } from '@/providers/auth-provider';
 import { ApiError } from '@/services/api';
@@ -22,6 +23,60 @@ import { deleteNote, getFirstImageUrl, htmlToPlainText } from '@/services/notes'
 import { getErrorMessage } from '@/utils/errors';
 import type { Note } from '@/components/feature/home/notes-data';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+
+type HomeNote = Note & { updatedAt: number };
+type NoteSection = { key: string; title: string; notes: HomeNote[] };
+
+function groupNotesByDate(notes: HomeNote[]): NoteSection[] {
+  const now = new Date();
+  const groups = new Map<string, NoteSection>();
+  const sortedNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
+
+  sortedNotes.forEach((note) => {
+    const date = new Date(note.updatedAt);
+    const isToday =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+    const isThisMonth =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth();
+    const monthName = date.toLocaleDateString('id-ID', { month: 'short' });
+    const monthTitle = `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}`;
+    const title = isToday
+      ? 'Hari ini'
+      : isThisMonth
+        ? 'Bulan ini'
+        : `${monthTitle}${date.getFullYear() < now.getFullYear() ? ` ${date.getFullYear()}` : ''}`;
+    const key = isToday
+      ? 'today'
+      : isThisMonth
+        ? 'this-month'
+        : `${date.getFullYear()}-${date.getMonth()}`;
+
+    const section = groups.get(key) ?? { key, title, notes: [] };
+    section.notes.push(note);
+    groups.set(key, section);
+  });
+
+  return Array.from(groups.values());
+}
+
+function NoteCardSkeleton() {
+  return (
+    <View style={styles.skeletonCard}>
+      <View style={[styles.skeletonBlock, styles.skeletonTitle]} />
+      <View style={styles.skeletonLines}>
+        <View style={[styles.skeletonBlock, styles.skeletonLine]} />
+        <View style={[styles.skeletonBlock, styles.skeletonShortLine]} />
+      </View>
+      <View style={styles.skeletonFooter}>
+        <View style={[styles.skeletonBlock, styles.skeletonDate]} />
+      </View>
+      <View style={styles.skeletonDelete} />
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const { notes, isLoading, error, refresh } = useNotes();
@@ -61,22 +116,27 @@ export default function HomeScreen() {
     }
   };
 
-  const cards: Note[] = notes.map((note) => ({
-    id: String(note.id),
-    title: note.title,
-    excerpt: htmlToPlainText(note.content) || 'Belum ada isi catatan.',
-    date: new Date(note.updated_at).toLocaleString('id-ID', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }),
-    category: 'Pribadi',
-    image: getFirstImageUrl(note.content),
-  }));
+  const cards: HomeNote[] = notes.map((note) => {
+    const updatedAt = new Date(note.updated_at);
+    return {
+      id: String(note.id),
+      title: note.title,
+      excerpt: htmlToPlainText(note.content) || 'Belum ada isi catatan.',
+      date: updatedAt.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+      }),
+      category: 'Pribadi',
+      image: getFirstImageUrl(note.content),
+      updatedAt: updatedAt.getTime(),
+    };
+  });
+  const sections = groupNotesByDate(cards);
   const todayLabel = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-  }).toUpperCase();
+  });
 
   return (
     <View style={styles.container}>
@@ -85,27 +145,52 @@ export default function HomeScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
         >
-          <HomeHeader onProfilePress={() => router.push('/profile')} />
-          <Text style={styles.dateLabel}>{todayLabel}</Text>
-
-          <View style={styles.list}>
-            {cards.map((note) => (
-              <NoteCard
-                key={note.id}
-                note={note}
-                onPress={() =>
-                  router.push({
-                    pathname: '/home/[id]',
-                    params: { id: note.id },
-                  })
-                }
-                onDelete={() => handleDeleteNote(note.id, note.title)}
-                isDeleting={deletingNoteId === Number(note.id)}
-              />
-            ))}
+          <HomeHeader
+            onSearchPress={() => router.push('/search')}
+          />
+          <View style={styles.heading}>
+            <View>
+              <Text style={styles.dateLabel}>{todayLabel}</Text>
+              <Text style={styles.title}>Catatan</Text>
+            </View>
+            <View style={styles.countPill}>
+              <Text style={styles.count}>{cards.length}</Text>
+              <Text style={styles.countLabel}>catatan</Text>
+            </View>
           </View>
 
-          {isLoading ? (
+          {sections.map((section) => (
+            <View key={section.key} style={styles.section}>
+              <Text style={styles.sectionTitle}>{section.title}</Text>
+              <View style={styles.list}>
+                {section.notes.map((note) => (
+                  <NoteCard
+                    key={note.id}
+                    note={note}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/home/[id]',
+                        params: { id: note.id },
+                      })
+                    }
+                    onDelete={() => handleDeleteNote(note.id, note.title)}
+                    isDeleting={deletingNoteId === Number(note.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+
+          {isLoading && cards.length === 0 ? (
+            <SkeletonPulse>
+              <View style={styles.skeletonList}>
+                {Array.from({ length: 7 }, (_, index) => (
+                  <NoteCardSkeleton key={`note-skeleton-${index}`} />
+                ))}
+              </View>
+            </SkeletonPulse>
+          ) : null}
+          {isLoading && cards.length > 0 ? (
             <ActivityIndicator style={styles.status} color={HomeColors.primary} />
           ) : null}
           {error ? (
@@ -148,19 +233,106 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: BottomTabInset + 96,
   },
-  list: { gap: 14 },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    marginBottom: 18,
+  },
   dateLabel: {
-    marginTop: 4,
-    marginBottom: 16,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    marginBottom: 3,
+    fontSize: 12,
+    fontWeight: '500',
     color: HomeColors.textMuted,
+  },
+  title: {
+    fontSize: 27,
+    lineHeight: 34,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    color: HomeColors.textTitle,
+  },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    marginBottom: 3,
+    borderRadius: 999,
+    backgroundColor: HomeColors.primarySoft,
+  },
+  count: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: HomeColors.primary,
+  },
+  countLabel: {
+    fontSize: 12,
+    color: HomeColors.textBody,
+  },
+  section: { marginBottom: 24 },
+  sectionTitle: {
+    marginBottom: 12,
+    fontSize: 16,
+    fontWeight: '700',
+    color: HomeColors.textTitle,
+  },
+  list: { gap: 14 },
+  skeletonList: { gap: 14 },
+  skeletonCard: {
+    position: 'relative',
+    gap: 10,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: HomeColors.border,
+    borderRadius: 18,
+    backgroundColor: HomeColors.card,
+  },
+  skeletonBlock: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E8EBF2',
+  },
+  skeletonTitle: {
+    width: '60%',
+    height: 20,
+    marginRight: 40,
+  },
+  skeletonLines: { gap: 8 },
+  skeletonLine: { width: '100%' },
+  skeletonShortLine: { width: '72%' },
+  skeletonFooter: {
+    marginTop: 2,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: HomeColors.border,
+  },
+  skeletonDate: { width: 76, height: 10 },
+  skeletonDelete: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#E8EBF2',
   },
   status: { alignItems: 'center', marginTop: 28, gap: 8 },
   statusText: { color: HomeColors.textMuted, textAlign: 'center', fontSize: 13 },
   retry: { color: HomeColors.primary, fontWeight: '700', fontSize: 13 },
-  empty: { alignItems: 'center', marginTop: 80, gap: 6 },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: HomeColors.textTitle },
-  emptyText: { fontSize: 13, color: HomeColors.textMuted },
+  empty: {
+    alignItems: 'center',
+    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 30,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: HomeColors.border,
+    borderRadius: 18,
+    backgroundColor: HomeColors.card,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: HomeColors.textTitle },
+  emptyText: { fontSize: 13, color: HomeColors.textMuted, textAlign: 'center' },
 });

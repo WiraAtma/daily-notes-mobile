@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HomeHeader } from '@/components/feature/home/home-header';
+import { SkeletonPulse } from '@/components/ui/skeleton-pulse';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useNotes } from '@/hooks/use-notes';
@@ -91,6 +91,20 @@ function extractTagLabel(plainText: string): string {
   return match[1].charAt(0).toUpperCase() + match[1].slice(1);
 }
 
+function SearchSkeletonCard() {
+  return (
+    <View style={styles.skeletonCard}>
+      <View style={[styles.skeletonBlock, styles.skeletonTitle]} />
+      <View style={[styles.skeletonBlock, styles.skeletonLine]} />
+      <View style={[styles.skeletonBlock, styles.skeletonShortLine]} />
+      <View style={styles.skeletonFooter}>
+        <View style={[styles.skeletonBlock, styles.skeletonDate]} />
+        <View style={[styles.skeletonBlock, styles.skeletonTag]} />
+      </View>
+    </View>
+  );
+}
+
 export default function SearchScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const query = Array.isArray(q) ? (q[0] ?? '') : (q ?? '');
@@ -140,7 +154,7 @@ export default function SearchScreen() {
           style={styles.scroll}
           contentContainerStyle={styles.content}
         >
-          <HomeHeader onProfilePress={() => router.push('/profile')} />
+          <HomeHeader />
 
           {/* Judul + chip buku catatan */}
           <View style={styles.titleRow}>
@@ -213,9 +227,13 @@ export default function SearchScreen() {
 
           {/* Status & Daftar hasil */}
           {isLoading && notes.length === 0 ? (
-            <View style={styles.statusBox}>
-              <ActivityIndicator color="#2563EB" />
-            </View>
+            <SkeletonPulse>
+              <View style={styles.skeletonList}>
+                {Array.from({ length: 7 }, (_, index) => (
+                  <SearchSkeletonCard key={`search-skeleton-${index}`} />
+                ))}
+              </View>
+            </SkeletonPulse>
           ) : error ? (
             <View style={styles.statusBox}>
               <Text style={styles.errorText}>{error}</Text>
@@ -418,6 +436,53 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 32,
     gap: 8,
+  },
+  skeletonList: {
+    gap: 12,
+  },
+  skeletonCard: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+  },
+  skeletonBlock: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E8EBF2',
+  },
+  skeletonTitle: {
+    width: '68%',
+    height: 18,
+    marginBottom: 12,
+  },
+  skeletonLine: {
+    width: '100%',
+    marginBottom: 8,
+  },
+  skeletonShortLine: {
+    width: '76%',
+  },
+  skeletonFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2E8F0',
+  },
+  skeletonDate: {
+    width: 82,
+    height: 10,
+  },
+  skeletonTag: {
+    width: 64,
+    height: 21,
+    borderRadius: 6,
   },
   errorText: {
     fontSize: 13,

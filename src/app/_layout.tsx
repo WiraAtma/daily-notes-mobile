@@ -55,7 +55,6 @@ function AppNavigator() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="home/create" />
       <Stack.Screen name="home/[id]" />
-      <Stack.Screen name="profile" options={{ headerShown: true, title: 'Profil' }} />
     </Stack>
   );
 }

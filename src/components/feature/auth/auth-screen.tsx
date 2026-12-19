@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -28,6 +29,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +74,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       <KeyboardAvoidingView
         style={styles.keyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
           contentContainerStyle={styles.content}
@@ -81,116 +84,203 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brand}>
-            <DailyNotesIcon size={26} borderRadius={8} />
-            <Text style={styles.brandName}>DAILY NOTES</Text>
+            <DailyNotesIcon size={40} borderRadius={13} />
+            <View>
+              <Text style={styles.brandName}>Daily Notes</Text>
+              <Text style={styles.brandCaption}>Simpan ide, satu hari setiap kali.</Text>
+            </View>
           </View>
 
-          <View style={styles.form}>
-            <DailyNotesIcon size={60} borderRadius={17} style={styles.heroIcon} />
-            <Text style={styles.title}>
-              {isRegister ? 'Buat akun' : 'Selamat datang kembali'}
-            </Text>
-            <Text style={styles.subtitle}>
-              {isRegister
-                ? 'Daftar untuk mulai menyimpan catatan harianmu.'
-                : 'Masuk untuk melanjutkan ke catatan harianmu.'}
-            </Text>
-
-            {isRegister ? (
-              <TextInput
-                accessibilityLabel="Nama"
-                autoCapitalize="words"
-                onChangeText={setName}
-                placeholder="Nama"
-                placeholderTextColor="#94A3B8"
-                returnKeyType="next"
-                style={styles.input}
-                value={name}
-              />
-            ) : null}
-            <TextInput
-              accessibilityLabel="Email"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onChangeText={setEmail}
-              placeholder="Email"
-              placeholderTextColor="#94A3B8"
-              returnKeyType="next"
-              style={styles.input}
-              textContentType="emailAddress"
-              value={email}
-            />
-            <TextInput
-              accessibilityLabel="Password"
-              autoCapitalize="none"
-              onChangeText={setPassword}
-              placeholder="Password (minimal 8 karakter)"
-              placeholderTextColor="#94A3B8"
-              returnKeyType={isRegister ? 'next' : 'done'}
-              secureTextEntry
-              style={styles.input}
-              textContentType={isRegister ? 'newPassword' : 'password'}
-              value={password}
-            />
-            {isRegister ? (
-              <TextInput
-                accessibilityLabel="Konfirmasi password"
-                autoCapitalize="none"
-                onChangeText={setConfirmPassword}
-                onSubmitEditing={handleSubmit}
-                placeholder="Konfirmasi password"
-                placeholderTextColor="#94A3B8"
-                returnKeyType="done"
-                secureTextEntry
-                style={styles.input}
-                textContentType="newPassword"
-                value={confirmPassword}
-              />
-            ) : null}
-
-            {error || authError ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error ?? authError}
-              </Text>
-            ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={isSubmitting}
-              onPress={handleSubmit}
-              style={({ pressed }) => [
-                styles.submitButton,
-                pressed && styles.pressed,
-                isSubmitting && styles.disabled,
-              ]}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitText}>
-                  {isRegister ? 'Daftar' : 'Masuk'}
+          <View style={styles.main}>
+            <View style={styles.intro}>
+              <View style={styles.eyebrow}>
+                <View style={styles.eyebrowDot} />
+                <Text style={styles.eyebrowText}>
+                  {isRegister ? 'MULAI MENCATAT' : 'SENANG BERTEMU KEMBALI'}
                 </Text>
-              )}
-            </Pressable>
-
-            <View style={styles.switchRow}>
-              <Text style={styles.switchText}>
-                {isRegister ? 'Sudah punya akun? ' : 'Belum punya akun? '}
+              </View>
+              <Text style={styles.title}>
+                {isRegister ? 'Mulai menulis hari ini.' : 'Catatanmu, selalu dekat.'}
               </Text>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.replace(isRegister ? '/login' : '/register')}
-              >
-                <Text style={styles.switchAction}>
-                  {isRegister ? 'Masuk' : 'Daftar'}
-                </Text>
-              </Pressable>
+              <Text style={styles.subtitle}>
+                {isRegister
+                  ? 'Buat akun untuk menyimpan ide dan hal pentingmu.'
+                  : 'Masuk dan lanjutkan cerita yang sudah kamu mulai.'}
+              </Text>
+            </View>
+
+            <View style={styles.formCard}>
+              <Text style={styles.formTitle}>
+                {isRegister ? 'Buat akun baru' : 'Masuk ke akun'}
+              </Text>
+              <Text style={styles.formHint}>
+                {isRegister
+                  ? 'Isi data berikut untuk memulai.'
+                  : 'Masukkan email dan password kamu.'}
+              </Text>
+
+              <View style={styles.form}>
+                {isRegister ? (
+                  <View style={styles.inputRow}>
+                    <Ionicons name="person-outline" size={19} color="#64748B" />
+                    <TextInput
+                      accessibilityLabel="Nama"
+                      autoCapitalize="words"
+                      onChangeText={setName}
+                      placeholder="Nama lengkap"
+                      placeholderTextColor="#94A3B8"
+                      returnKeyType="next"
+                      style={styles.input}
+                      value={name}
+                    />
+                  </View>
+                ) : null}
+
+                <View style={styles.inputRow}>
+                  <Ionicons name="mail-outline" size={19} color="#64748B" />
+                  <TextInput
+                    accessibilityLabel="Email"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    onChangeText={setEmail}
+                    placeholder="Email"
+                    placeholderTextColor="#94A3B8"
+                    returnKeyType="next"
+                    style={styles.input}
+                    textContentType="emailAddress"
+                    value={email}
+                  />
+                </View>
+
+                <View style={styles.inputRow}>
+                  <Ionicons name="lock-closed-outline" size={19} color="#64748B" />
+                  <TextInput
+                    accessibilityLabel="Password"
+                    autoCapitalize="none"
+                    onChangeText={setPassword}
+                    placeholder="Password (minimal 8 karakter)"
+                    placeholderTextColor="#94A3B8"
+                    returnKeyType={isRegister ? 'next' : 'done'}
+                    secureTextEntry={!isPasswordVisible}
+                    style={styles.input}
+                    textContentType={isRegister ? 'newPassword' : 'password'}
+                    value={password}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isPasswordVisible ? 'Sembunyikan password' : 'Tampilkan password'
+                    }
+                    onPress={() => setIsPasswordVisible((visible) => !visible)}
+                    hitSlop={8}
+                    style={styles.passwordToggle}
+                  >
+                    <Ionicons
+                      name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                      size={20}
+                      color="#64748B"
+                    />
+                  </Pressable>
+                </View>
+
+                {isRegister ? (
+                  <View style={styles.inputRow}>
+                    <Ionicons
+                      name="shield-checkmark-outline"
+                      size={19}
+                      color="#64748B"
+                    />
+                    <TextInput
+                      accessibilityLabel="Konfirmasi password"
+                      autoCapitalize="none"
+                      onChangeText={setConfirmPassword}
+                      onSubmitEditing={handleSubmit}
+                      placeholder="Konfirmasi password"
+                      placeholderTextColor="#94A3B8"
+                      returnKeyType="done"
+                      secureTextEntry={!isConfirmPasswordVisible}
+                      style={styles.input}
+                      textContentType="newPassword"
+                      value={confirmPassword}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isConfirmPasswordVisible
+                          ? 'Sembunyikan konfirmasi password'
+                          : 'Tampilkan konfirmasi password'
+                      }
+                      onPress={() =>
+                        setIsConfirmPasswordVisible((visible) => !visible)
+                      }
+                      hitSlop={8}
+                      style={styles.passwordToggle}
+                    >
+                      <Ionicons
+                        name={
+                          isConfirmPasswordVisible
+                            ? 'eye-off-outline'
+                            : 'eye-outline'
+                        }
+                        size={20}
+                        color="#64748B"
+                      />
+                    </Pressable>
+                  </View>
+                ) : null}
+
+                {error || authError ? (
+                  <View style={styles.errorBox}>
+                    <Ionicons
+                      name="alert-circle-outline"
+                      size={18}
+                      color="#B42318"
+                    />
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {error ?? authError}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isSubmitting}
+                  onPress={handleSubmit}
+                  style={({ pressed }) => [
+                    styles.submitButton,
+                    pressed && styles.pressed,
+                    isSubmitting && styles.disabled,
+                  ]}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitText}>
+                      {isRegister ? 'Buat akun' : 'Masuk'}
+                    </Text>
+                  )}
+                </Pressable>
+
+                <View style={styles.switchRow}>
+                  <Text style={styles.switchText}>
+                    {isRegister ? 'Sudah punya akun? ' : 'Belum punya akun? '}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => router.replace(isRegister ? '/login' : '/register')}
+                  >
+                    <Text style={styles.switchAction}>
+                      {isRegister ? 'Masuk' : 'Daftar'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
             </View>
           </View>
 
           <Text style={styles.footer}>
-            Catatanmu tersimpan dengan aman di Daily Notes.
+            Semua catatanmu, tertata dalam satu tempat.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -199,68 +289,161 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  screen: { flex: 1, backgroundColor: '#F6F7FB' },
   keyboard: { flex: 1 },
   content: {
     flexGrow: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 24,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
   brandName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#24324A',
-    letterSpacing: 0.6,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#111827',
   },
-  form: { width: '100%', maxWidth: 420, alignSelf: 'center', paddingVertical: 28 },
-  heroIcon: {
-    marginBottom: 18,
+  brandCaption: {
+    marginTop: 2,
+    fontSize: 11,
+    color: '#64748B',
   },
-  title: { fontSize: 25, fontWeight: '700', color: '#111827' },
-  subtitle: {
-    marginTop: 7,
+  main: {
+    width: '100%',
+    marginTop: 36,
     marginBottom: 24,
-    color: '#596579',
+  },
+  intro: {
+    marginBottom: 22,
+  },
+  eyebrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  eyebrowDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#315FEA',
+  },
+  eyebrowText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: '#315FEA',
+  },
+  title: {
+    fontSize: 31,
+    lineHeight: 38,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    color: '#111827',
+  },
+  subtitle: {
+    marginTop: 9,
+    color: '#64748B',
     fontSize: 14,
     lineHeight: 21,
   },
-  input: {
-    minHeight: 50,
-    marginBottom: 12,
+  formCard: {
+    padding: 20,
     borderWidth: 1,
-    borderColor: '#E1E5ED',
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    color: '#111827',
+    borderColor: '#E6EAF2',
+    borderRadius: 22,
     backgroundColor: '#FFFFFF',
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    elevation: 2,
+  },
+  formTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  formHint: {
+    marginTop: 5,
+    marginBottom: 18,
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  form: {
+    width: '100%',
+  },
+  inputRow: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    backgroundColor: '#F9FAFC',
+  },
+  input: {
+    flex: 1,
+    minHeight: 52,
+    paddingVertical: 10,
+    color: '#111827',
     fontSize: 14,
   },
-  error: {
+  passwordToggle: {
+    width: 32,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
     marginBottom: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+  },
+  error: {
+    flex: 1,
     color: '#B42318',
     fontSize: 13,
     lineHeight: 19,
   },
   submitButton: {
-    minHeight: 50,
-    marginTop: 4,
-    borderRadius: 11,
+    minHeight: 54,
+    marginTop: 3,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#315FEA',
   },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.78 },
   disabled: { opacity: 0.6 },
-  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 20,
+    marginTop: 19,
   },
-  switchText: { color: '#596579', fontSize: 13 },
-  switchAction: { color: '#315FEA', fontSize: 13, fontWeight: '700' },
-  footer: { color: '#64748B', textAlign: 'center', fontSize: 11, lineHeight: 17 },
+  switchText: { color: '#64748B', fontSize: 13 },
+  switchAction: { color: '#315FEA', fontSize: 13, fontWeight: '800' },
+  footer: {
+    color: '#94A3B8',
+    textAlign: 'center',
+    fontSize: 11,
+    lineHeight: 17,
+  },
 });
